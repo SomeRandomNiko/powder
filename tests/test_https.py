@@ -90,17 +90,29 @@ async def test_purchase_round_trip(client):
     auth = {**UBI, "Authorization": f"Ubi_v1 t={s['ticket']}", "Ubi-SessionId": s["sessionId"]}
     inv_url = f"/v1/profiles/{s['profileId']}/inventory"
 
+<<<<<<< HEAD
     async def inventory():
         items = (await (await client.get(inv_url + f"?spaceId={SPACE_ID}", headers=auth)).json())["items"]
         return {i["itemId"]: i["quantity"] for i in items}
 
     assert (await inventory())[CREDITS_ITEM] == syn.SEEDED_CREDITS
+=======
+    async def credits():
+        items = (await (await client.get(inv_url + f"?spaceId={SPACE_ID}", headers=auth)).json())["items"]
+        return next(i for i in items if i["itemId"] == CREDITS_ITEM)["quantity"]
+
+    assert await credits() == syn.SEEDED_CREDITS
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
     r = await client.post(inv_url, headers=auth, json={"spaceId": SPACE_ID, "offerId": syn.SKI_A, "offerRevision": 6})
     assert r.status == 200
     reply = await r.json()
     assert reply["transactionId"]
+<<<<<<< HEAD
     inv = await inventory()
     assert inv[CREDITS_ITEM] == syn.SEEDED_CREDITS and inv[syn.SKI_A_ITEM] == 1
+=======
+    assert await credits() == syn.SEEDED_CREDITS - syn.SKI_A_PRICE
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 
     r = await client.post(inv_url, headers=auth, json={"spaceId": SPACE_ID, "offerId": "nope"})
     assert r.status == 404 and (await r.json())["errorCode"]
@@ -108,11 +120,15 @@ async def test_purchase_round_trip(client):
 
 async def test_offers_from_the_pack_catalogue(client, services):
     r = await client.get(syn.SKI_PAGE, headers=UBI)
+<<<<<<< HEAD
     offers = (await r.json())["offers"]
     assert {o["offerId"] for o in offers} == {syn.SKI_A, syn.SKI_B}
     for o in offers:
         price = next(i["quantity"] for i in o["items"] if i["itemId"] == CREDITS_ITEM)
         assert price == 0
+=======
+    assert {o["offerId"] for o in (await r.json())["offers"]} == {syn.SKI_A, syn.SKI_B}
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
     r = await client.get(f"/v1/spaces/{SPACE_ID}/offers?tags=SKI,DELUXE&offset=0&limit=5", headers=UBI)
     assert [o["offerId"] for o in (await r.json())["offers"]] == [syn.SKI_B]
 

@@ -1,6 +1,7 @@
 """ownership_service initialize: the games Ubisoft Connect thinks the player owns.
 
 The reply lists products, each with its configuration as YAML (field 17). They come from the game-data
+<<<<<<< HEAD
 pack (connect/demux.json: Steep's Steam entry 3279, product 3280 and its add-ons), or from the built-in
 table when no pack is installed. The YAML includes `cloud_saves: yes|no`; unless [server]
 connect_cloud_saves is on, it is switched off: Connect then skips syncing instead of failing at launch
@@ -9,6 +10,11 @@ and exit.
 When [gameplay] unlock_dlcs is enabled (the default), every Steep DLC/ULC add-on is marked owned and
 playable without DLC ownership checks, while the base game entries (3279 / 3280) keep their existing
 ownership state.
+=======
+pack (connect/demux.json: Steep's Steam entry 3279, product 3280 and its add-ons). The YAML includes
+`cloud_saves: yes|no`; this server does not store cloud saves, so unless [server] connect_cloud_saves is
+on, it is switched off: Connect then skips syncing instead of failing (and asking) at launch and exit.
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 
 Reply layout: {1: {1 request_id, 2 initialize {1 result, 2 {1 product (repeated)}, 5 0, 6 0}}}
 """
@@ -24,7 +30,10 @@ log = logging.getLogger("powder.demux")
 
 SERVICE = "ownership_service"
 INITIALIZE = 2
+<<<<<<< HEAD
 PRODUCT_ASSOCIATIONS = 16
+=======
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 PRODUCT_CONFIG = 17
 
 
@@ -42,6 +51,7 @@ def without_cloud_saves(products: list[bytes]) -> tuple[list[bytes], int]:
     return out, changed
 
 
+<<<<<<< HEAD
 def _base_game_owned(fields: list) -> bool:
     """True when `fields` is an owned Steep base game entry (3279 or 3280)."""
     pid = pb.first(fields, builtin_products.PRODUCT_ID)
@@ -107,6 +117,8 @@ def with_all_dlcs_owned(products: list[bytes], *, cloud_saves: bool = True,
     return [pb.encode(f) for f in updated], marked, len(added_ids)
 
 
+=======
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 def initialize_body(products: list[bytes]) -> list:
     return [(1, 1), (2, [(1, p) for p in products]), (5, 0), (6, 0)]
 
@@ -114,6 +126,7 @@ def initialize_body(products: list[bytes]) -> list:
 @handler(SERVICE, INITIALIZE)
 def initialize(ctx: ServiceContext, req: ServiceRequest) -> bytes | None:
     cloud_saves = ctx.services.config.server.connect_cloud_saves
+<<<<<<< HEAD
     unlock_dlcs = ctx.services.config.toggles(ctx.profile_id).unlock_dlcs
     achievements_file = ctx.services.assets.achievements_file()
     products = ctx.services.assets.products.products
@@ -128,6 +141,14 @@ def initialize(ctx: ServiceContext, req: ServiceRequest) -> bytes | None:
                                                       achievements_file=achievements_file)
         if marked or added:
             log.info("demux owned games: unlocked %d DLC(s), added %d missing add-on(s)", marked, added)
+=======
+    products = ctx.services.assets.products.products
+    if not products:                                    # no game-data pack: the server's own entries
+        products = builtin_products.entries(cloud_saves=cloud_saves,
+                                            achievements_file=ctx.services.assets.achievements_file())
+        log.info("demux owned games: %d products (built in, no game-data pack)", len(products))
+        return make_reply(req, INITIALIZE, initialize_body(products))
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
     if not cloud_saves:
         products, changed = without_cloud_saves(products)
         log.info("demux owned games: %d products, cloud saves switched off for %d", len(products), changed)

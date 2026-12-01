@@ -50,11 +50,14 @@ def test_owned_games_list_steep_for_both_versions(nopack):
     for text in (connect, steam):
         assert "cloud_saves: yes" in text and f"app_id: {APP_ID}" in text and f"space_id: {SPACE_ID}" in text
         assert "achievements:" not in text                      # no definitions file without a pack
+<<<<<<< HEAD
     # Every DLC/ULC add-on (product_type == 1) is owned and playable by default.
     addons = [pb.decode(e) for e in entries if pb.first(pb.decode(e), 8) == 1]
     assert len(addons) == 45
     assert all(pb.first(a, 20) == 1 and pb.first(a, 13) == 3 for a in addons)
     assert all(pb.first(a, 26) is not None and pb.first(a, 27) is not None for a in addons)
+=======
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 
 
 def test_owned_games_keep_their_ids_and_offer_cloud_saves_when_asked():

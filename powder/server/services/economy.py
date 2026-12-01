@@ -9,22 +9,34 @@ delta to the stored inventory; the reply reports quantityBefore and the new tota
 """
 from __future__ import annotations
 
+<<<<<<< HEAD
 import json
 import logging
 import re
+=======
+import logging
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 import uuid
 from dataclasses import dataclass
 
 from ..config import Config
+<<<<<<< HEAD
 from ..constants import APP_ID, CONNECT_APP_ID, CONNECT_SPACE_ID, CREDITS_ITEM, SPACE_ID
 from ..core.events import EventBus
 from ..db.repos import Repos
 from ..fixtures.catalog import OfferCatalog
 from ..fixtures.http import HttpFixtures
+=======
+from ..constants import CREDITS_ITEM, SPACE_ID
+from ..core.events import EventBus
+from ..db.repos import Repos
+from ..fixtures.catalog import OfferCatalog
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 from ..util import iso_now
 
 log = logging.getLogger("powder.economy")
 
+<<<<<<< HEAD
 GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 PRIMARYSTORE_CONFIG = r"/v1/spaces/[^/]+/configs/primarystore$"
 _NOT_ITEMS = ("space", "application", "appid", "profile", "product", "offer", "transaction", "user")
@@ -59,6 +71,8 @@ def dlc_item_ids(http_fixtures: HttpFixtures | None) -> frozenset[str]:
             continue
     return frozenset(items)
 
+=======
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 
 class EconomyError(Exception):
     def __init__(self, status: int, error_code: int, message: str):
@@ -79,6 +93,7 @@ class Change:
 
 
 class EconomyService:
+<<<<<<< HEAD
     def __init__(self, config: Config, repos: Repos, catalog: OfferCatalog, events: EventBus,
                  http_fixtures: HttpFixtures | None = None):
         self.config, self.repos, self.catalog, self.events = config, repos, catalog, events
@@ -124,6 +139,14 @@ class EconomyService:
     def inventory_reply(self, profile_id: str) -> dict:
         """GET /v1/profiles/{id}/inventory body (items sorted by itemId, descending, like the real one)."""
         self.ensure_dlc_items(profile_id)
+=======
+    def __init__(self, config: Config, repos: Repos, catalog: OfferCatalog, events: EventBus):
+        self.config, self.repos, self.catalog, self.events = config, repos, catalog, events
+
+    # ---- reads ---------------------------------------------------------------------------------
+    def inventory_reply(self, profile_id: str) -> dict:
+        """GET /v1/profiles/{id}/inventory body (items sorted by itemId, descending, like the real one)."""
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
         return {"items": [{"itemId": row.item_id, "quantity": row.quantity,
                            "expirationDate": row.expiration_date, "lastModified": row.last_modified,
                            "expirationDetails": None}
@@ -145,15 +168,25 @@ class EconomyService:
         toggles = self.config.toggles(profile_id)
         deltas: list[tuple[str, int, int]] = []          # (item, requested delta, applied delta)
         for item in offer.get("items", ()):
+<<<<<<< HEAD
             item_id = item["itemId"].lower()
             requested = int(item["quantity"])
             applied = requested
             if item_id == CREDITS_ITEM:
+=======
+            requested = int(item["quantity"])
+            applied = requested
+            if item["itemId"] == CREDITS_ITEM:
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
                 if requested < 0 and toggles.free_purchases:
                     applied = 0
                 elif requested > 0 and offer.get("type") == "progression":
                     applied = round(requested * toggles.reward_credit_multiplier)
+<<<<<<< HEAD
             deltas.append((item_id, requested, applied))
+=======
+            deltas.append((item["itemId"].lower(), requested, applied))
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 
         reason = "purchase" if offer.get("type") == "shop" else (offer.get("type") or "offer")
         now = iso_now()

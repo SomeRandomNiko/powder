@@ -138,8 +138,12 @@ class Services:
         self.repos = Repos(self.db)
         self.accounts = AccountService(self.config, self.repos, self.sessions, self.seed,
                                        self.default_player_id)
+<<<<<<< HEAD
         self.economy = EconomyService(self.config, self.repos, self.assets.catalog, self.events,
                                       self.assets.http)
+=======
+        self.economy = EconomyService(self.config, self.repos, self.assets.catalog, self.events)
+>>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
         self.stats = StatsService(self.repos)
         self.entities = EntityService(self.repos)
         self.matchmaking = MatchmakingService(self._push_matchmaking)
