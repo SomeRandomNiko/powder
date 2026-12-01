@@ -12,7 +12,6 @@ from ..constants import APP_ID, SPACE_ID
 from ..transport.demux import pb
 from .product_table import KINDS, PRODUCTS
 
-<<<<<<< HEAD
 PRODUCT_ID = 1
 CD_KEY = 2
 PRODUCT_TYPE = 8
@@ -25,9 +24,6 @@ AVAILABLE_BRANCHES = 26
 ACTIVATION_IDS = 27
 DEFAULT_ACTIVATION_IDS = (4599, 14382)          # Steep's Steam (3280) and Ubisoft Connect (3279) activations
 BASE_GAME_IDS = frozenset({3279, 3280})
-=======
-PRODUCT_CONFIG = 17
->>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 STEAM_APP_ID = 460920
 
 _COMMON = """\
@@ -92,7 +88,6 @@ def _yaml(product_id: int, fields: list, cloud_saves: bool, achievements_file: s
     return text.replace("\n", "\r\n").encode()
 
 
-<<<<<<< HEAD
 def mark_addon_owned(fields: list, activation_ids: tuple[int, ...] = DEFAULT_ACTIVATION_IDS) -> tuple[list, bool]:
     """Ensure a Steep DLC/ULC add-on entry is marked owned and playable, leaving base games untouched.
 
@@ -142,13 +137,4 @@ def entries(cloud_saves: bool = False, achievements_file: str | None = None,
         if unlock_dlcs:
             updated, _ = mark_addon_owned(updated)
         out.append(pb.encode(updated))
-=======
-def entries(cloud_saves: bool = False, achievements_file: str | None = None) -> list[bytes]:
-    """The encoded product messages of Steep, its Steam entry and its add-ons."""
-    out = []
-    for fields in PRODUCTS:
-        pid = pb.first(fields, 1)
-        config = _yaml(pid, fields, cloud_saves, achievements_file)
-        out.append(pb.encode([(n, config if n == PRODUCT_CONFIG else v) for n, v in fields]))
->>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
     return out

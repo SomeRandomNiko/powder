@@ -1,17 +1,10 @@
-<<<<<<< HEAD
 """powder-server gamedata build|fetch|verify|zip|install"""
-=======
-"""powder-server gamedata build <recordings> <pack> | verify [<pack>] | zip <file.zip> | install <zip|folder>"""
->>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 from __future__ import annotations
 
 from pathlib import Path
 
 from . import build as builder
-<<<<<<< HEAD
 from . import fetch as fetcher
-=======
->>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
 from . import pack
 
 
@@ -21,15 +14,12 @@ def add_parser(sub) -> None:
     b = g.add_parser("build", help="build a pack from your recordings (allow-list + privacy check)")
     b.add_argument("recordings", type=Path)
     b.add_argument("pack", type=Path)
-<<<<<<< HEAD
     f = g.add_parser("fetch", help="fetch Steep store offers & DLC mappings from your own Ubisoft account")
     f.add_argument("pack", type=Path, nargs="?", help="output pack folder (default: configured gamedata_dir)")
     f.add_argument("--ticket", help="existing Ubi_v1 session ticket (skips email/password prompt)")
     f.add_argument("--session-id", default="", help="matching Ubi-SessionId when using --ticket")
     f.add_argument("--app-id", help="override Ubi-AppId used for login")
     f.add_argument("--zip", dest="zip_out", type=Path, help="also write a .zip archive of the pack")
-=======
->>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
     v = g.add_parser("verify", help="check a pack's manifest and file hashes")
     v.add_argument("pack", type=Path, nargs="?")
     z = g.add_parser("zip", help="pack the game-data pack into one .zip (to bring it to another PC)")
@@ -40,7 +30,6 @@ def add_parser(sub) -> None:
 
 
 def run(args, config) -> int:
-<<<<<<< HEAD
     if args.gamedata_cmd == "fetch":
         try:
             fetcher.run_interactive(args.pack or config.gamedata_dir, ticket=args.ticket,
@@ -49,8 +38,6 @@ def run(args, config) -> int:
         except (fetcher.FetchError, pack.PackError, KeyboardInterrupt) as e:
             print(e if str(e) else "cancelled")
             return 1
-=======
->>>>>>> 00fdf2af7461ba0f83de7b14801f1b7d4b9924e8
     if args.gamedata_cmd in ("zip", "install"):
         try:
             if args.gamedata_cmd == "zip":
