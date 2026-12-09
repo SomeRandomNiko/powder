@@ -12,7 +12,18 @@ from ..constants import APP_ID, SPACE_ID
 from ..transport.demux import pb
 from .product_table import KINDS, PRODUCTS
 
+PRODUCT_ID = 1
+CD_KEY = 2
+PRODUCT_TYPE = 8
+STATE = 13
 PRODUCT_CONFIG = 17
+OWNED = 20
+LOCKED_BY_SUBSCRIPTION = 23
+ACTIVE_BRANCH_ID = 25
+AVAILABLE_BRANCHES = 26
+ACTIVATION_IDS = 27
+DEFAULT_ACTIVATION_IDS = (4599, 14382)          # Steep's Steam (3280) and Ubisoft Connect (3279) activations
+BASE_GAME_IDS = frozenset({3279, 3280})
 STEAM_APP_ID = 460920
 
 _COMMON = """\
@@ -77,11 +88,53 @@ def _yaml(product_id: int, fields: list, cloud_saves: bool, achievements_file: s
     return text.replace("\n", "\r\n").encode()
 
 
-def entries(cloud_saves: bool = False, achievements_file: str | None = None) -> list[bytes]:
+def mark_addon_owned(fields: list, activation_ids: tuple[int, ...] = DEFAULT_ACTIVATION_IDS) -> tuple[list, bool]:
+    """Ensure a Steep DLC/ULC add-on entry is marked owned and playable, leaving base games untouched.
+
+    Base game entries (3279 / 3280, product_type 0) keep their existing ownership state so the base
+    game check is preserved. Add-on entries (product_type 1, or known DLC/ULC ids) receive the exact
+    ownership fields Ubisoft Connect expects on owned add-ons (state=3, owned=1, live branch, activations).
+    """
+    pid = pb.first(fields, PRODUCT_ID)
+    ptype = pb.first(fields, PRODUCT_TYPE)
+    if pid in BASE_GAME_IDS or ptype == 0:
+        return fields, False
+    is_addon = ptype == 1 or (ptype is None and KINDS.get(pid) in ("dlc", "ulc"))
+    if not is_addon:
+        return fields, False
+    if pb.first(fields, OWNED) == 1 and pb.first(fields, STATE) == 3:
+        return fields, False
+
+    out = list(fields)
+    present = {f[0] for f in out}
+    if CD_KEY not in present:
+        out.append((CD_KEY, b""))
+    out = pb.replace(out, STATE, 3)
+    out = pb.replace(out, OWNED, 1)
+    out = pb.replace(out, LOCKED_BY_SUBSCRIPTION, 0)
+    if AVAILABLE_BRANCHES not in present:
+        branch = pb.first(out, ACTIVE_BRANCH_ID)
+        if isinstance(branch, int) and branch:
+            out.append((AVAILABLE_BRANCHES, [(1, branch), (2, "live")]))
+    if ACTIVATION_IDS not in present:
+        for aid in activation_ids:
+            out.append((ACTIVATION_IDS, aid))
+    for flag in (29, 33, 36, 37, 38, 39):
+        if flag not in present:
+            out.append((flag, 0))
+    out.sort(key=lambda f: f[0])
+    return out, True
+
+
+def entries(cloud_saves: bool = False, achievements_file: str | None = None,
+            unlock_dlcs: bool = True) -> list[bytes]:
     """The encoded product messages of Steep, its Steam entry and its add-ons."""
     out = []
     for fields in PRODUCTS:
-        pid = pb.first(fields, 1)
+        pid = pb.first(fields, PRODUCT_ID)
         config = _yaml(pid, fields, cloud_saves, achievements_file)
-        out.append(pb.encode([(n, config if n == PRODUCT_CONFIG else v) for n, v in fields]))
+        updated = [(n, config if n == PRODUCT_CONFIG else v) for n, v in fields]
+        if unlock_dlcs:
+            updated, _ = mark_addon_owned(updated)
+        out.append(pb.encode(updated))
     return out

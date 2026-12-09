@@ -1,9 +1,10 @@
-"""powder-server gamedata build <recordings> <pack> | verify [<pack>] | zip <file.zip> | install <zip|folder>"""
+"""powder-server gamedata build|fetch|verify|zip|install"""
 from __future__ import annotations
 
 from pathlib import Path
 
 from . import build as builder
+from . import fetch as fetcher
 from . import pack
 
 
@@ -13,6 +14,12 @@ def add_parser(sub) -> None:
     b = g.add_parser("build", help="build a pack from your recordings (allow-list + privacy check)")
     b.add_argument("recordings", type=Path)
     b.add_argument("pack", type=Path)
+    f = g.add_parser("fetch", help="fetch Steep store offers & DLC mappings from your own Ubisoft account")
+    f.add_argument("pack", type=Path, nargs="?", help="output pack folder (default: configured gamedata_dir)")
+    f.add_argument("--ticket", help="existing Ubi_v1 session ticket (skips email/password prompt)")
+    f.add_argument("--session-id", default="", help="matching Ubi-SessionId when using --ticket")
+    f.add_argument("--app-id", help="override Ubi-AppId used for login")
+    f.add_argument("--zip", dest="zip_out", type=Path, help="also write a .zip archive of the pack")
     v = g.add_parser("verify", help="check a pack's manifest and file hashes")
     v.add_argument("pack", type=Path, nargs="?")
     z = g.add_parser("zip", help="pack the game-data pack into one .zip (to bring it to another PC)")
@@ -23,6 +30,14 @@ def add_parser(sub) -> None:
 
 
 def run(args, config) -> int:
+    if args.gamedata_cmd == "fetch":
+        try:
+            fetcher.run_interactive(args.pack or config.gamedata_dir, ticket=args.ticket,
+                                    session_id=args.session_id, app_id=args.app_id, zip_out=args.zip_out)
+            return 0
+        except (fetcher.FetchError, pack.PackError, KeyboardInterrupt) as e:
+            print(e if str(e) else "cancelled")
+            return 1
     if args.gamedata_cmd in ("zip", "install"):
         try:
             if args.gamedata_cmd == "zip":
