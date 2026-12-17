@@ -212,33 +212,55 @@ def test_session_ask_waits_for_choice(tmp_path):
 
 
 # ---- restore system ------------------------------------------------------------------------------
-STORE = """Root "Trusted Root Certification Authorities"
-================ Certificate 0 ================
-Serial Number: 01
-Issuer: O=Powder (Steep), CN=Powder (Steep) local CA
-Subject: O=Powder (Steep), CN=Powder (Steep) local CA
-Cert Hash(sha1): aa bb cc dd
-================ Certificate 1 ================
-Serial Number: 02
-Subject: CN=Some Public Root, O=Example
-Cert Hash(sha1): 11223344
-================ Certificate 2 ================
-Serial Number: 03
-Subject: O=steepserver (local), CN=steepserver local CA
-Cert Hash(sha1): eeff0011
-CertUtil: -store command completed successfully.
-"""
+def _make_root_der(cn: str) -> tuple[bytes, str]:
+    import datetime, hashlib
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(days=1)).not_valid_after(now + datetime.timedelta(days=1))
+            .sign(key, hashes.SHA256()))
+    der = cert.public_bytes(serialization.Encoding.DER)
+    return der, hashlib.sha1(der).hexdigest().upper()
 
 
-def test_certutil_store_parsing(monkeypatch):
-    from powder.server import trust
-    assert trust.parse_store(STORE)[1] == ("11223344", "CN=Some Public Root, O=Example")
+def test_root_store_inspection(tmp_path, monkeypatch):
+    from cryptography.hazmat.primitives import serialization
+    from powder.server import tls, trust
+    pki = tls.ensure_pki(tmp_path)
+    powder_der = pki.ca_cert.public_bytes(serialization.Encoding.DER)
+    public_der, public_thumb = _make_root_der("Some Public Root")
+    legacy_der, legacy_thumb = _make_root_der("steepserver local CA")
+    mitm_der, _ = _make_root_der("mitmproxy")
 
-    class R:
-        stdout, returncode = STORE, 0
-    monkeypatch.setattr(trust, "_certutil", lambda *a: R)
+    store = [powder_der, public_der, legacy_der, b"not-a-valid-der-cert"]
+    monkeypatch.setattr(trust, "_root_store", lambda: list(store))
+
+    # thumbprints & is_trusted work directly from DER bytes (no localized certutil text parsing)
+    assert trust.is_trusted(pki.ca_pem)
+    assert public_thumb in trust.trusted_thumbprints()
     # only the server's CAs: the current name and one generated before the rename to Powder
-    assert [t for t, _ in trust.installed_cas()] == ["AABBCCDD", "EEFF0011"]
+    assert [t for t, _ in trust.installed_cas()] == [pki.ca_thumbprint, legacy_thumb]
+    assert trust.other_tool_roots() == []
+
+    store.append(mitm_der)
+    assert trust.other_tool_roots() == ["mitmproxy"]
+
+
+def test_trust_install_reports_certutil_error(tmp_path, monkeypatch):
+    import subprocess
+    from powder.server import tls, trust
+    pki = tls.ensure_pki(tmp_path)
+    monkeypatch.setattr(trust, "_root_store", lambda: [])
+    monkeypatch.setattr(trust, "_certutil", lambda *a: subprocess.CompletedProcess(
+        a, 1223, stdout="CertUtil: -addstore command FAILED: 0x800704c7\nCertUtil: Canceled by user.\n", stderr=""))
+    with pytest.raises(trust.TrustError, match="certutil exit 1223.*Canceled by user"):
+        trust.install(pki.ca_pem)
 
 
 class FakePC:

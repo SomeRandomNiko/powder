@@ -112,6 +112,9 @@ async def rendezvous_configuration(request: web.Request) -> web.Response:
 # ---- inventory & store ------------------------------------------------------------------------------
 def _known_player(request: web.Request) -> str | None:
     pid = request.match_info["profile_id"].lower()
+    if pid == "me":
+        session = request.get(SESSION)
+        pid = session.profile_id if session else request.app[SERVICES].default_player_id()
     return pid if request.app[SERVICES].repos.players.get(pid) else None
 
 
@@ -120,6 +123,14 @@ async def get_inventory(request: web.Request) -> web.StreamResponse:
     if pid is None:                       # someone this server has no record of: owns nothing
         return json_response(request, {"items": []}, "inventory(unknown player)")
     return json_response(request, request.app[SERVICES].economy.inventory_reply(pid), "inventory")
+
+
+async def primarystore_inventory(request: web.Request) -> web.StreamResponse:
+    """GET/POST /v1/profiles/{profile_id}/inventory/primarystore: DLC item sync without ownership checks."""
+    pid = _known_player(request)
+    if pid is None:
+        return json_response(request, {"items": []}, "primarystore(unknown player)")
+    return json_response(request, request.app[SERVICES].economy.inventory_reply(pid), "primarystore")
 
 
 async def post_inventory(request: web.Request) -> web.Response:
@@ -147,8 +158,11 @@ async def get_offers(request: web.Request) -> web.StreamResponse:
     """Store catalogue, filtered like the real service (see fixtures/catalog.py)."""
     services = request.app[SERVICES]
     q = request.query
+    session = request.get(SESSION)
+    pid = session.profile_id if session else services.default_player_id()
     offers = services.assets.catalog.query(tags=q.get("tags"), type=q.get("type"), item_ids=q.get("itemIds"),
                                            offset=int(q.get("offset", 0)), limit=int(q.get("limit", 100)))
+    offers = [services.economy.format_offer(pid, o) for o in offers]
     return json_response(request, {"offers": offers}, f"catalog({len(offers)})")
 
 
@@ -364,6 +378,8 @@ def add_routes(app: web.Application) -> None:
     app.router.add_get("/v1/spaces/{space}/sandboxes/{sandbox}/rendezvous/configuration", rendezvous_configuration)
     app.router.add_get("/v1/profiles/{profile_id}/inventory", get_inventory)
     app.router.add_post("/v1/profiles/{profile_id}/inventory", post_inventory)
+    app.router.add_get("/v1/profiles/{profile_id}/inventory/primarystore", primarystore_inventory)
+    app.router.add_post("/v1/profiles/{profile_id}/inventory/primarystore", primarystore_inventory)
     app.router.add_get("/v1/spaces/{space}/offers", get_offers)
     app.router.add_get("/v2/profiles/entities", get_entities_batch)
     app.router.add_post("/v2/profiles/entities", post_entity)

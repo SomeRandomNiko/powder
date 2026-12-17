@@ -35,8 +35,9 @@ class Toggles:
     unlimited_heli_tickets: bool = False
     starting_credits: int = 0           # credits granted to a newly created player
     unlock_all: bool = False
+    unlock_dlcs: bool = True            # grant all Steep DLCs/add-ons without DLC ownership checks
     xp_multiplier: float = 1.0
-    free_purchases: bool = False        # shop offers grant items without deducting credits
+    free_purchases: bool = True         # store items are free (0 credits) and do not deduct credits
     reward_credit_multiplier: float = 1.0
 
 

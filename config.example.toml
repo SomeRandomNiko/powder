@@ -35,8 +35,9 @@ storm = "powder"            # "powder": this server is the games' peer-to-peer h
 unlimited_heli_tickets = false   # (planned)
 starting_credits = 0             # credits for newly created players
 unlock_all = false               # (planned)
+unlock_dlcs = true               # provide all Steep DLCs/add-ons without DLC ownership checks
 xp_multiplier = 1.0              # (planned, phase 2)
-free_purchases = false           # shop purchases do not cost credits
+free_purchases = true            # store items are free (0 credits) and purchases do not cost credits
 reward_credit_multiplier = 1.0   # scale credits from challenge rewards
 
 # Per-player overrides:

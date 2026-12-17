@@ -56,6 +56,24 @@ def test_owned_games_without_cloud_saves():
     assert out == [_product(3280, "no"), _product(9999, "no"), pb.encode([(1, 4242)])]   # lengths re-encoded
 
 
+def test_unlock_dlcs_keeps_base_game_ownership_check():
+    from powder.server.transport.demux.ownership import with_all_dlcs_owned
+    unowned_game = pb.encode([(1, 3280), (8, 0), (25, 19268)])
+    unowned_dlc = pb.encode([(1, 5064), (8, 1), (25, 8547)])
+    out, marked, added = with_all_dlcs_owned([unowned_game, unowned_dlc])
+    assert (marked, added) == (0, 0)
+    assert pb.first(pb.decode(out[0]), 20) is None
+    assert pb.first(pb.decode(out[1]), 20) is None
+
+    owned_game = pb.encode([(1, 3280), (8, 0), (13, 3), (20, 1), (25, 19268), (27, 4599)])
+    out2, marked2, added2 = with_all_dlcs_owned([owned_game, unowned_dlc])
+    assert marked2 == 1 and added2 == 44
+    by_id = {pb.first(pb.decode(p), 1): pb.decode(p) for p in out2}
+    assert pb.first(by_id[5064], 20) == 1 and pb.first(by_id[5064], 13) == 3
+    assert pb.first(by_id[10783], 20) == 1 and pb.first(by_id[10783], 13) == 3
+    assert 3279 not in by_id                                        # base game not fabricated
+
+
 @pytest.fixture
 async def demux(config, assets, tmp_path, recordings_dir):
     """The real listener: one TLS port, demux and HTTPS routed by hostname."""
@@ -150,11 +168,15 @@ async def test_session_over_tls(demux):
         cid_own, cid_ach = pb.first(own, 1), pb.first(ach, 1)
         assert pb.first(own, 2) == 1 and cid_own != cid_ach
 
-        # owned games: Steep's products from the pack, not the rest of the library, cloud saves on (default)
+        # owned games: Steep's products from the pack + unlocked Steep DLCs, not OTHER_GAME, cloud saves on
         reply = pb.decode(pb.first(pb.decode(await c.data(cid_own, pb.encode([(1, [(1, 8), (2, b"")])]))), 1))
         assert pb.first(reply, 1) == 8
         products = [pb.decode(v) for n, v, _ in pb.decode(pb.first(pb.decode(pb.first(reply, 2)), 2))]
-        assert sorted(pb.first(p, 1) for p in products) == [synthetic.STEEP_STEAM, synthetic.STEEP, synthetic.ADDON]
+        ids = {pb.first(p, 1) for p in products}
+        assert {synthetic.STEEP_STEAM, synthetic.STEEP, synthetic.ADDON, 5064, 10783} <= ids
+        assert synthetic.OTHER_GAME not in ids
+        addons = [p for p in products if pb.first(p, 1) not in (synthetic.STEEP_STEAM, synthetic.STEEP)]
+        assert all(pb.first(p, 20) == 1 and pb.first(p, 13) == 3 for p in addons)
         assert any(b"cloud_saves: yes" in pb.first(p, 17, b"") for p in products)
 
         # ownership token request (nested style): a fresh token, our request id

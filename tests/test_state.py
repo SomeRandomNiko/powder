@@ -36,7 +36,7 @@ def test_stat_group_reply_is_byte_identical_to_recording(services, player, recor
 
 
 def test_purchase_deducts_credits_adds_item_and_persists(make_services, config, recordings_dir):
-    s = make_services()
+    s = make_services(free_purchases=False)
     import_recordings(s, recordings_dir)
     reply, _ = s.economy.apply_offer(syn.PLAYER, syn.SKI_A, 6)
     credits = next(i for i in reply["items"] if i["itemId"] == CREDITS_ITEM)
@@ -58,19 +58,52 @@ def test_reward_adds_credits(services, player):
     assert services.economy.credits(player) == syn.SEEDED_CREDITS + 600
 
 
-def test_not_enough_credits_is_refused_and_changes_nothing(services, player):
-    services.economy.grant(player, CREDITS_ITEM, -syn.SEEDED_CREDITS + 100)
+def test_not_enough_credits_is_refused_and_changes_nothing(make_services, recordings_dir):
+    s = make_services(free_purchases=False)
+    import_recordings(s, recordings_dir)
+    s.economy.grant(syn.PLAYER, CREDITS_ITEM, -syn.SEEDED_CREDITS + 100)
     with pytest.raises(EconomyError) as e:
-        services.economy.apply_offer(player, syn.SKI_A)
+        s.economy.apply_offer(syn.PLAYER, syn.SKI_A)
     assert e.value.status == 400
-    assert services.economy.credits(player) == 100
-    assert services.repos.inventory.quantity(player, syn.SKI_A_ITEM) == 0
+    assert s.economy.credits(syn.PLAYER) == 100
+    assert s.repos.inventory.quantity(syn.PLAYER, syn.SKI_A_ITEM) == 0
 
 
 def test_unknown_offer_is_404(services, player):
     with pytest.raises(EconomyError) as e:
         services.economy.apply_offer(player, "ffffffff-ffff-4fff-8fff-ffffffffffff")
     assert e.value.status == 404
+
+
+def test_store_items_are_free_by_default_and_rewards_stay_positive(services, player):
+    formatted_shop = services.economy.format_offer(player, syn.OFFERS[syn.SKI_A])
+    shop_credits = next(i for i in formatted_shop["items"] if i["itemId"] == CREDITS_ITEM)
+    assert shop_credits["quantity"] == 0
+    formatted_reward = services.economy.format_offer(player, syn.OFFERS[syn.REWARD])
+    reward_credits = next(i for i in formatted_reward["items"] if i["itemId"] == CREDITS_ITEM)
+    assert reward_credits["quantity"] == 600
+    services.economy.apply_offer(player, syn.SKI_A)
+    assert services.economy.credits(player) == syn.SEEDED_CREDITS
+    assert services.repos.inventory.quantity(player, syn.SKI_A_ITEM) == 1
+
+
+def test_primarystore_dlc_items_granted_automatically(config, tmp_path):
+    import json
+    from powder.server.constants import SPACE_ID
+    from powder.server.fixtures.http import HttpFixture, HttpFixtures
+    from powder.server.services import Assets
+    dlc_item = "11111111-2222-4333-8444-555555555555"
+    payload = {"mappings": [{"productId": "5064", "items": [{"itemId": dlc_item}, {"itemId": CREDITS_ITEM}]}]}
+    http = HttpFixtures([HttpFixture("GET", syn.UBI, f"/v1/spaces/{SPACE_ID}/configs/primarystore",
+                                     200, "application/json", json.dumps(payload).encode())])
+    s = Services.open(config, Assets(http=http))
+    try:
+        pid = s.accounts.player(syn.PLAYER).profile_id
+        inv = {i["itemId"]: i["quantity"] for i in s.economy.inventory_reply(pid)["items"]}
+        assert inv.get(dlc_item) == 1
+        assert CREDITS_ITEM not in inv
+    finally:
+        s.db.close()
 
 
 def test_toggles_free_purchases_and_reward_multiplier(make_services, recordings_dir):
