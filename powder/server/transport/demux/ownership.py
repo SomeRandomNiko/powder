@@ -44,7 +44,7 @@ def without_cloud_saves(products: list[bytes]) -> tuple[list[bytes], int]:
 
 def _base_game_owned(fields: list) -> bool:
     """True when `fields` is an owned Steep base game entry (3279 or 3280)."""
-    pid = pb.first(fields, builtin_products.PRODUCT_ID)
+    pid = pb.first(fields, builtin_products.PRODUCT_ID)   
     if pid not in builtin_products.BASE_GAME_IDS:
         return False
     owned = pb.first(fields, builtin_products.OWNED)
