@@ -230,15 +230,39 @@ CertUtil: -store command completed successfully.
 """
 
 
+STORE_RU = """Root "Доверенные корневые центры сертификации"
+================ Сертификат 0 ================
+Серийный номер: 01
+Субъект: CN=Powder (Steep) local CA, O=Powder (Steep)
+Хеш сертификата(sha1): aa bb cc dd
+CertUtil: -store — команда успешно выполнена.
+"""
+
+STORE_DE = """Root "Vertrauenswürdige Stammzertifizierungsstellen"
+================ Zertifikat 0 ================
+Seriennummer: 01
+Antragsteller: CN=Powder (Steep) local CA, O=Powder (Steep)
+Zertifikathash(sha1): 55 66 77 88
+CertUtil: -store-Befehl wurde erfolgreich ausgeführt.
+"""
+
+
 def test_certutil_store_parsing(monkeypatch):
     from powder.server import trust
     assert trust.parse_store(STORE)[1] == ("11223344", "CN=Some Public Root, O=Example")
+    assert trust.parse_store(STORE_RU) == [("AABBCCDD", "CN=Powder (Steep) local CA, O=Powder (Steep)")]
+    assert trust.parse_store(STORE_DE) == [("55667788", "CN=Powder (Steep) local CA, O=Powder (Steep)")]
 
-    class R:
-        stdout, returncode = STORE, 0
-    monkeypatch.setattr(trust, "_certutil", lambda *a: R)
+    monkeypatch.setattr(trust, "_enum_user_root_certs", lambda: [
+        ("AABBCCDD", "CN=Powder (Steep) local CA,O=Powder (Steep)"),
+        ("11223344", "CN=Some Public Root,O=Example"),
+        ("EEFF0011", "CN=steepserver local CA,O=steepserver (local)"),
+        ("99887766", "CN=mitmproxy,O=mitmproxy"),
+    ])
     # only the server's CAs: the current name and one generated before the rename to Powder
     assert [t for t, _ in trust.installed_cas()] == ["AABBCCDD", "EEFF0011"]
+    assert trust.trusted_thumbprints() == {"AABBCCDD", "11223344", "EEFF0011", "99887766"}
+    assert trust.other_tool_roots() == ["mitmproxy"]
 
 
 class FakePC:
